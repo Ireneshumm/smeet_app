@@ -342,9 +342,21 @@ jobs:
           echo "Uploading $IPA to TestFlight with apiKey=$APP_STORE_CONNECT_KEY_ID …"
           # iTMSTransporter is no longer usable on GitHub-hosted runners
           # (moved to Mac App Store Transporter). Use altool instead.
-          xcrun altool --upload-app \
+          # Since Dec 2026 altool can no longer look up the app from its
+          # bundle ID ("Cannot determine the Apple ID from Bundle ID (19)"),
+          # so pass the App Store app ID and versions explicitly.
+          APP_APPLE_ID="6790128004"
+          PLIST_TMP="$(mktemp -d)/Info.plist"
+          unzip -p "$IPA" 'Payload/*.app/Info.plist' > "$PLIST_TMP"
+          SHORT_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST_TMP")
+          BUNDLE_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST_TMP")
+          echo "Version $SHORT_VERSION ($BUNDLE_VERSION), app Apple ID $APP_APPLE_ID"
+          xcrun altool --upload-package "$IPA" \
             --type ios \
-            --file "$IPA" \
+            --apple-id "$APP_APPLE_ID" \
+            --bundle-id "$IOS_BUNDLE_ID" \
+            --bundle-short-version-string "$SHORT_VERSION" \
+            --bundle-version "$BUNDLE_VERSION" \
             --apiKey "$APP_STORE_CONNECT_KEY_ID" \
             --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
 
